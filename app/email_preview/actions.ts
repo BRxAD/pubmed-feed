@@ -21,6 +21,7 @@ import {
   updateAuthorOutreachStatus,
 } from "@/lib/digest/authorOutreach";
 import type { AuthorOutreachStatus } from "@/lib/digest/authorOutreachTypes";
+import { readyVisualAbstractImageUrls } from "@/lib/brief/visualAbstract/store";
 
 function isPublishedWithinDays(item: BriefItem, days: number): boolean {
   if (!item.date) return false;
@@ -101,6 +102,10 @@ export async function sendTestBriefEmailAction(input: {
       .slice(0, 12);
 
     const newsItems = input.includeNews !== false ? unsentNews : [];
+    const leadPmid = upcomingItems[0]?.pmid;
+    const leadVisualAbstractUrl = leadPmid
+      ? ((await readyVisualAbstractImageUrls([leadPmid])).get(leadPmid) ?? null)
+      : null;
 
     const built = buildBriefDigestEmail({
       items: upcomingItems,
@@ -110,8 +115,8 @@ export async function sendTestBriefEmailAction(input: {
       logoLightUrl: `${base}/stewardship-brief-logo-light.png`,
       newsItems,
       announcement: input.announcement ?? null,
-      recipientEmail: email,
       saveUrlForPmid: (pmid) => `${base}/article/${pmid}?save=1`,
+      leadVisualAbstractUrl,
     });
 
     const result = await sendDigestEmail({

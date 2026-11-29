@@ -37,6 +37,7 @@ import {
   recordBriefNewsEmailSendsWithDuplicates,
 } from "@/lib/digest/briefNewsSends";
 import { getActiveAnnouncement } from "@/lib/digest/announcements";
+import { readyVisualAbstractImageUrls } from "@/lib/brief/visualAbstract/store";
 
 export type BriefDigestResult = {
   sent: boolean;
@@ -223,10 +224,19 @@ export async function runBriefDigest(): Promise<BriefDigestResult> {
     }
   })();
 
-  const [unsentNews, announcement] = await Promise.all([
+  const [unsentNews, announcement, visualAbstracts] = await Promise.all([
     getUnsentApprovedNews(3),
     getActiveAnnouncement(),
+    readyVisualAbstractImageUrls(
+      [
+        items[0]?.pmid,
+        ...[...itemsByEmail.values()].map((list) => list[0]?.pmid),
+      ].filter((pmid): pmid is string => Boolean(pmid))
+    ),
   ]);
+
+  const leadImageFor = (list: BriefItem[]) =>
+    list[0] ? (visualAbstracts.get(list[0].pmid) ?? null) : null;
 
   // Fallback body (unused when personalize always returns content).
   const { subject, html, text } = buildBriefDigestEmail({
@@ -237,6 +247,7 @@ export async function runBriefDigest(): Promise<BriefDigestResult> {
     logoLightUrl,
     newsItems: unsentNews,
     announcement,
+    leadVisualAbstractUrl: leadImageFor(items),
   });
 
   const result = await sendDigestEmailToEach({
@@ -281,7 +292,7 @@ export async function runBriefDigest(): Promise<BriefDigestResult> {
         saveUrlForPmid,
         newsItems: recipientNews,
         announcement,
-        recipientEmail: email,
+        leadVisualAbstractUrl: leadImageFor(recipientItems),
       });
       const headers: Record<string, string> = {
         "List-Id": `The Stewardship Brief <brief.${listIdHost}>`,

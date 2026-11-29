@@ -5,11 +5,6 @@ import type { NewsItem } from "@/lib/news/types";
 import { newsSourceLabel } from "@/lib/news/labels";
 import { getMeaningfulNewsSummary } from "@/lib/news/summaryClean";
 import type { BriefAnnouncement } from "@/lib/digest/announcements";
-import {
-  AMR_AWARE_IMAGE_PATH,
-  AMR_AWARE_URL,
-  shouldShowAmrAwareBanner,
-} from "@/lib/digest/amrAwareBanner";
 import { formatJournalTitle } from "@/lib/brief/formatJournal";
 import { dedupeNewsStories } from "@/lib/news/dedupe";
 
@@ -55,7 +50,7 @@ export function linkifyAnnouncementText(text: string, linkColor: string): string
     if (!/^(https?:\/\/|mailto:)/i.test(href) || url.length < 8) {
       html += escapeHtml(match[0]);
     } else {
-      html += `<a href="${escapeHtml(href)}" style="color:${linkColor};text-decoration:underline">${escapeHtml(url)}</a>${escapeHtml(trail)}`;
+      html += `<a class="sb-link" href="${escapeHtml(href)}" style="color:${linkColor};text-decoration:underline">${escapeHtml(url)}</a>${escapeHtml(trail)}`;
     }
     cursor = index + match[0].length;
   }
@@ -78,6 +73,22 @@ function pluralCount(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+/** Remote images only. A non-https address is dropped. */
+function safeImageUrl(url: string | null | undefined): string | null {
+  const raw = url?.trim() ?? "";
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+const SERIF = "Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif";
+const SANS = "system-ui,-apple-system,'Segoe UI',sans-serif";
+
 function storyActionsMarkup(
   item: BriefItem,
   steel: string,
@@ -93,15 +104,15 @@ function storyActionsMarkup(
       pubmedUrl: item.pubmedUrl,
     })
   );
-  const link = `color:${steel};text-decoration:none;font-weight:500`;
-  const sep = `<span style="color:${olive}">&nbsp;&middot;&nbsp;</span>`;
+  const link = `color:${steel};text-decoration:none;font-weight:600`;
+  const sep = `<span class="sb-muted" style="color:${olive}">&nbsp;&middot;&nbsp;</span>`;
   const externalLabel = /pubmed\.ncbi\.nlm\.nih\.gov/i.test(item.pubmedUrl)
     ? "View on Pubmed"
     : "Read article";
 
   return `
-        <p style="margin:12px 0 0;font-size:13px;line-height:1.5;font-family:system-ui,-apple-system,sans-serif">
-          <a href="${escapeHtml(articleUrl)}" style="${link}">Read on Brief</a>${sep}<a href="${escapeHtml(saveUrl)}" style="${link}">Save</a>${sep}<a href="${read}" style="${link}">${externalLabel}</a>${sep}<a href="${email}" style="${link}">Email</a>
+        <p style="margin:18px 0 0;font-size:14px;line-height:1.5;font-family:${SANS}">
+          <a class="sb-link" href="${escapeHtml(articleUrl)}" style="${link}">Read on Brief</a>${sep}<a class="sb-link" href="${escapeHtml(saveUrl)}" style="${link}">Save</a>${sep}<a class="sb-link" href="${read}" style="${link}">${externalLabel}</a>${sep}<a class="sb-link" href="${email}" style="${link}">Email</a>
         </p>`;
 }
 
@@ -109,20 +120,21 @@ function storyActionsMarkup(
 function logoMarkup(
   plum: string,
   logoUrl?: string,
-  logoLightUrl?: string
+  logoLightUrl?: string,
+  onDark = false
 ): string {
   if (!logoUrl) {
-    return `<p style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:600;color:${plum};letter-spacing:-0.02em;text-align:center">The Stewardship Brief</p>`;
+    return `<p class="sb-ink" style="margin:0 0 8px;font-family:${SERIF};font-size:22px;font-weight:600;color:${plum};letter-spacing:-0.02em;text-align:center">The Stewardship Brief</p>`;
   }
 
-  const src = escapeHtml(logoUrl);
-  const outlook = `<img src="${src}" alt="The Stewardship Brief" width="280" style="display:block;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;" />`;
+  const lightWordmark = escapeHtml(onDark && logoLightUrl ? logoLightUrl : logoUrl);
+  const outlook = `<img src="${lightWordmark}" alt="The Stewardship Brief" width="280" style="display:block;width:280px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;" />`;
 
-  if (!logoLightUrl) {
+  if (!logoLightUrl || onDark) {
     return `<div style="text-align:center">${outlook}</div>`;
   }
 
-  const lightSrc = src;
+  const lightSrc = lightWordmark;
   const darkSrc = escapeHtml(logoLightUrl);
 
   return `
@@ -135,6 +147,82 @@ ${outlook}
 <img class="sb-logo-light" src="${lightSrc}" alt="The Stewardship Brief" width="280" style="display:block;width:280px;max-width:100%;height:auto;margin:0 auto 12px;border:0;outline:none;" />
 <img class="sb-logo-dark" src="${darkSrc}" alt="The Stewardship Brief" width="280" style="display:none;width:0;height:0;max-height:0;overflow:hidden;margin:0;border:0;mso-hide:all;" />
 <!--<![endif]-->`;
+}
+
+/** Dark-mode colors. Light mode stays on the inline brand colors. */
+const DARK = {
+  bg: "#1C0B19",
+  ink: "#F6F4EF",
+  muted: "#D4CFC3",
+  link: "#9ED4E3",
+  rule: "#6A5964",
+  strong: "#F6F4EF",
+  panel: "#2A1824",
+  kicker: "#FFB3AC",
+} as const;
+
+function colorSchemeCss(): string {
+  const pairs: [string, string][] = [
+    [".sb-bg", `background-color:${DARK.bg} !important`],
+    [".sb-ink, .sb-ink a", `color:${DARK.ink} !important`],
+    [".sb-muted, .sb-muted a", `color:${DARK.muted} !important`],
+    ["a.sb-link, .sb-link", `color:${DARK.link} !important`],
+    [".sb-rule", `border-color:${DARK.rule} !important`],
+    [".sb-rule-strong", `border-color:${DARK.strong} !important`],
+    [".sb-panel", `background-color:${DARK.panel} !important;border-color:${DARK.rule} !important`],
+    [".sb-panel-accent", `border-left-color:${DARK.link} !important`],
+    [".sb-kicker", `color:${DARK.kicker} !important`],
+    [
+      ".sb-logo-light",
+      "display:none !important;max-height:0 !important;overflow:hidden !important",
+    ],
+    [
+      ".sb-logo-dark",
+      "display:block !important;width:280px !important;max-width:100% !important;height:auto !important;max-height:none !important;overflow:visible !important;margin:0 auto 12px !important",
+    ],
+  ];
+
+  const paint = (wrap: (selector: string) => string) =>
+    pairs
+      .map(([selector, body]) => {
+        const scoped = selector
+          .split(",")
+          .map((part) => wrap(part.trim()))
+          .join(", ");
+        return `${scoped} { ${body}; }`;
+      })
+      .join("\n");
+
+  return `<style>
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+@media (prefers-color-scheme: dark) {
+${paint((selector) => `html:not(.sb-force-light) ${selector}`)}
+}
+${paint((selector) => `html.sb-force-dark ${selector}`)}
+${paint((selector) => `[data-ogsc] ${selector}`)}
+${paint((selector) => `[data-ogsb] ${selector}`)}
+</style>`;
+}
+
+function visualAbstractMarkup(
+  articleUrl: string,
+  imageUrl: string,
+  hairline: string,
+  kicker: string
+): string {
+  const src = escapeHtml(imageUrl);
+  const href = escapeHtml(articleUrl);
+  return `
+        <p class="sb-kicker" style="margin:20px 0 8px;font-family:${SANS};font-size:11px;line-height:1.3;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${kicker}">Visual abstract</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="sb-rule" style="border:1px solid ${hairline};">
+              <a href="${href}" style="text-decoration:none">
+                <img class="sb-photo" src="${src}" alt="Visual abstract" width="560" style="display:block;width:100%;max-width:560px;height:auto;border:0;outline:none;text-decoration:none;" />
+              </a>
+            </td>
+          </tr>
+        </table>`;
 }
 
 export function buildBriefDigestEmail(options: {
@@ -152,10 +240,13 @@ export function buildBriefDigestEmail(options: {
   newsItems?: NewsItem[];
   /** Optional announcement banner for this brief. */
   announcement?: BriefAnnouncement | null;
-  /** When this address ends in .ca, the AMR Aware graphic is added Nov 18–24. */
-  recipientEmail?: string;
-  /** Clock for the AMR Aware date window. Defaults to now. */
-  now?: Date;
+  /**
+   * Already-saved visual abstract for this email's first story.
+   * Shown once, under that story's bottom line. Never generated here.
+   */
+  leadVisualAbstractUrl?: string | null;
+  /** Preview only. Real sends follow the reader's light or dark setting. */
+  forceColorScheme?: "light" | "dark";
 }): { subject: string; html: string; text: string } {
   const {
     items,
@@ -167,11 +258,28 @@ export function buildBriefDigestEmail(options: {
     saveUrlForPmid,
     newsItems = [],
     announcement,
-    recipientEmail,
-    now,
+    leadVisualAbstractUrl,
+    forceColorScheme,
   } = options;
   const uniqueNewsItems = dedupeNewsStories(newsItems);
   const { plum, olive, steel, paper, paperWarm, hairline } = briefPalette;
+  const leadImageUrl = safeImageUrl(leadVisualAbstractUrl);
+  const onDark = forceColorScheme === "dark";
+  const bg = onDark ? DARK.bg : paper;
+  const ink = onDark ? DARK.ink : plum;
+  const muted = onDark ? DARK.muted : olive;
+  const link = onDark ? DARK.link : steel;
+  const rule = onDark ? DARK.rule : hairline;
+  const strong = onDark ? DARK.strong : plum;
+  const panel = onDark ? DARK.panel : paperWarm;
+  const kicker = onDark ? DARK.kicker : steel;
+  const htmlClass =
+    forceColorScheme === "dark"
+      ? "sb-force-dark"
+      : forceColorScheme === "light"
+        ? "sb-force-light"
+        : "";
+  const colorScheme = onDark ? "dark" : forceColorScheme === "light" ? "light" : "light dark";
 
   const subject =
     items.length > 0
@@ -198,43 +306,27 @@ export function buildBriefDigestEmail(options: {
     );
   }
 
-  const darkLogoStyle = logoLightUrl
-    ? `<style>
-@media (prefers-color-scheme: dark) {
-  .sb-logo-light { display: none !important; max-height: 0 !important; overflow: hidden !important; }
-  .sb-logo-dark {
-    display: block !important;
-    width: 280px !important;
-    max-width: 100% !important;
-    height: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
-    margin: 0 auto 12px !important;
-  }
-}
-</style>`
-    : "";
-
   const inner: string[] = [
-    `<tr><td align="center" style="padding:8px 8px 16px;border-bottom:2px solid ${plum}">`,
-    logoMarkup(plum, logoUrl, logoLightUrl),
-    `<p style="margin:0;font-family:system-ui,-apple-system,sans-serif;font-size:13px;color:${olive}">${escapeHtml(dateLabel)}</p>`,
-    `</td></tr><tr><td style="padding:20px 8px 8px;font-family:system-ui,sans-serif;font-size:13px">`,
-    `<a href="${escapeHtml(briefUrl)}" style="color:${steel};text-decoration:none;font-weight:500">Open today's brief on ${escapeHtml(briefHost)} →</a>`,
+    `<tr><td class="sb-rule-strong" align="center" style="padding:4px 8px 18px;border-bottom:3px solid ${strong}">`,
+    logoMarkup(ink, logoUrl, logoLightUrl, onDark),
+    `<p class="sb-muted" style="margin:4px 0 0;font-family:${SANS};font-size:13px;letter-spacing:0.04em;color:${muted}">${escapeHtml(dateLabel)}</p>`,
+    `</td></tr>`,
+    `<tr><td class="sb-rule-strong" style="height:5px;line-height:5px;font-size:0;border-bottom:1px solid ${strong}">&nbsp;</td></tr>`,
+    `<tr><td style="padding:22px 20px 8px;font-family:${SANS};font-size:15px;line-height:1.5">`,
+    `<a class="sb-link" href="${escapeHtml(briefUrl)}" style="color:${link};text-decoration:none;font-weight:600">Open today's brief on ${escapeHtml(briefHost)} &rarr;</a>`,
     `</td></tr>`,
   ];
 
   if (items.length === 0) {
     inner.push(
-      `<tr><td style="padding:14px 16px;font-family:system-ui,sans-serif;font-size:13px;line-height:1.55;color:#4A483E;background:${paperWarm};border:1px dashed #D8D4C8;border-radius:2px;text-align:center">
-        <p style="margin:0 0 4px;font-family:Georgia,serif;font-size:16px;font-weight:600;color:${plum}">A quiet stretch in the stewardship literature.</p>
-        <p style="margin:0;font-size:12px;color:${olive}">The daily email brief is paused until 2 or more new articles meet inclusion criteria. Queued news and announcements will be delivered on the next active brief.</p>
+      `<tr><td class="sb-panel sb-ink" style="padding:22px 20px;font-family:${SANS};font-size:15px;line-height:1.6;color:${ink};background:${panel};border:1px solid ${rule};text-align:center">
+        <p class="sb-ink" style="margin:0 0 6px;font-family:${SERIF};font-size:18px;line-height:1.35;font-weight:600;color:${ink}">A quiet stretch in the stewardship literature.</p>
+        <p class="sb-muted" style="margin:0;font-size:13px;line-height:1.55;color:${muted}">The daily email brief is paused until 2 or more new articles meet inclusion criteria. Queued news and announcements will be delivered on the next active brief.</p>
       </td></tr>`
     );
   }
 
-  for (const item of items) {
-    // Date only — no study taxonomy / classification labels in email
+  items.forEach((item, index) => {
     const meta = formatDateLabel(item.date);
     const rawJournal = item.journal?.trim() ?? "";
     const journal = rawJournal ? formatJournalTitle(rawJournal) : "";
@@ -242,12 +334,16 @@ export function buildBriefDigestEmail(options: {
     const saveUrl = saveUrlForPmid
       ? saveUrlForPmid(item.pmid)
       : `${articleUrl}?save=1`;
+    const isLead = index === 0;
+    const headlineSize = isLead ? 26 : 21;
+    const showImage = isLead && leadImageUrl;
 
     textParts.push(
       meta,
       item.headline,
       journal,
       item.bottomLine ?? "",
+      ...(showImage ? [`Visual abstract: ${leadImageUrl}`] : []),
       `Read on Brief: ${articleUrl}`,
       `Save: ${saveUrl}`,
       /pubmed\.ncbi\.nlm\.nih\.gov/i.test(item.pubmedUrl)
@@ -258,28 +354,32 @@ export function buildBriefDigestEmail(options: {
 
     inner.push(`
       <tr>
-        <td style="padding:8px 8px 28px;border-bottom:1px solid ${hairline};font-family:system-ui,sans-serif">
+        <td class="sb-rule sb-ink" style="padding:${isLead ? 28 : 26}px 20px 32px;border-bottom:1px solid ${rule};font-family:${SANS}">
         ${
           meta
-            ? `<p style="margin:0 0 4px;font-size:11px;line-height:1.3;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:${olive}">${escapeHtml(meta)}</p>`
+            ? `<p class="sb-muted" style="margin:0 0 8px;font-size:12px;line-height:1.3;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${muted}">${escapeHtml(meta)}</p>`
             : ""
         }
-        <h2 style="margin:0${journal ? "" : " 0 8px"};font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:1.3;font-weight:600">
-          <a href="${escapeHtml(articleUrl)}" style="color:${plum};text-decoration:none">${escapeHtml(item.headline)}</a>
+        <h2 class="sb-ink" style="margin:0${journal ? "" : " 0 12px"};font-family:${SERIF};font-size:${headlineSize}px;line-height:1.28;font-weight:600">
+          <a class="sb-ink" href="${escapeHtml(articleUrl)}" style="color:${ink};text-decoration:none">${escapeHtml(item.headline)}</a>
         </h2>
         ${
           journal
-            ? `<p style="margin:4px 0 8px;font-size:13px;line-height:1.35;font-weight:400;color:${olive}">${escapeHtml(journal)}</p>`
+            ? `<p class="sb-muted" style="margin:8px 0 0;font-size:14px;line-height:1.4;font-weight:400;color:${muted}">${escapeHtml(journal)}</p>`
             : ""
         }
-        ${item.bottomLine ? `<p style="margin:0;font-size:15px;line-height:1.55;color:${plum}">${escapeHtml(item.bottomLine)}</p>` : ""}
-        ${storyActionsMarkup(item, steel, olive, articleUrl, saveUrl)}
+        ${
+          item.bottomLine
+            ? `<p class="sb-ink" style="margin:14px 0 0;font-family:${SANS};font-size:${isLead ? 17 : 16}px;line-height:1.65;color:${ink}">${escapeHtml(item.bottomLine)}</p>`
+            : ""
+        }
+        ${showImage ? visualAbstractMarkup(articleUrl, leadImageUrl, rule, kicker) : ""}
+        ${storyActionsMarkup(item, link, muted, articleUrl, saveUrl)}
         </td>
       </tr>
     `);
-  }
+  });
 
-  // 1. In The News section (if any unsent approved news is included)
   if (uniqueNewsItems.length > 0) {
     textParts.push(
       "",
@@ -289,11 +389,11 @@ export function buildBriefDigestEmail(options: {
 
     inner.push(`
       <tr>
-        <td style="padding:28px 8px 12px;border-top:2px solid ${plum};font-family:system-ui,sans-serif">
-          <p style="margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${olive}">
-            In The News
+        <td class="sb-rule-strong" style="padding:32px 20px 8px;border-top:3px solid ${strong};font-family:${SANS}">
+          <p class="sb-kicker" style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${kicker}">
+            In the news
           </p>
-          <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:600;color:${plum}">
+          <p class="sb-ink" style="margin:0;font-family:${SERIF};font-size:22px;line-height:1.3;font-weight:600;color:${ink}">
             Recent stewardship headlines
           </p>
         </td>
@@ -314,16 +414,16 @@ export function buildBriefDigestEmail(options: {
 
       inner.push(`
         <tr>
-          <td style="padding:10px 8px 18px;border-bottom:1px solid ${hairline};font-family:system-ui,sans-serif">
-            <p style="margin:0 0 4px;font-size:11px;color:${olive};font-weight:600;text-transform:uppercase;letter-spacing:0.06em">
-              ${escapeHtml(source)}${dateStr ? ` · ${escapeHtml(dateStr)}` : ""}
+          <td class="sb-rule sb-ink" style="padding:16px 20px 22px;border-bottom:1px solid ${rule};font-family:${SANS}">
+            <p class="sb-muted" style="margin:0 0 6px;font-size:12px;color:${muted};font-weight:600;text-transform:uppercase;letter-spacing:0.08em">
+              ${escapeHtml(source)}${dateStr ? ` &middot; ${escapeHtml(dateStr)}` : ""}
             </p>
-            <h3 style="margin:0 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.35;font-weight:600">
-              <a href="${escapeHtml(news.url)}" style="color:${plum};text-decoration:none">${escapeHtml(news.title)}</a>
+            <h3 class="sb-ink" style="margin:0 0 8px;font-family:${SERIF};font-size:18px;line-height:1.35;font-weight:600">
+              <a class="sb-ink" href="${escapeHtml(news.url)}" style="color:${ink};text-decoration:none">${escapeHtml(news.title)}</a>
             </h3>
-            ${cleanSummary ? `<p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#4A483E">${escapeHtml(cleanSummary)}</p>` : ""}
-            <p style="margin:0;font-size:12px">
-              <a href="${escapeHtml(news.url)}" style="color:${steel};text-decoration:none;font-weight:500">Read story ↗</a>
+            ${cleanSummary ? `<p class="sb-ink" style="margin:0 0 10px;font-size:15px;line-height:1.6;color:${ink}">${escapeHtml(cleanSummary)}</p>` : ""}
+            <p style="margin:0;font-size:14px">
+              <a class="sb-link" href="${escapeHtml(news.url)}" style="color:${link};text-decoration:none;font-weight:600">Read story &rarr;</a>
             </p>
           </td>
         </tr>
@@ -331,7 +431,6 @@ export function buildBriefDigestEmail(options: {
     }
   }
 
-  // 2. Customizable Announcement section (if active)
   if (announcement && (announcement.title.trim() || announcement.body.trim())) {
     textParts.push(
       "",
@@ -343,19 +442,19 @@ export function buildBriefDigestEmail(options: {
 
     inner.push(`
       <tr>
-        <td style="padding:24px 8px 8px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${paperWarm};border:1px solid #D8D4C8;border-left:4px solid ${steel};">
+        <td style="padding:28px 20px 8px;">
+          <table class="sb-panel sb-panel-accent" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${panel}" style="background:${panel};border:1px solid ${rule};border-left:4px solid ${link};">
             <tr>
-              <td style="padding:16px 20px;font-family:system-ui,sans-serif">
-                <p style="margin:0 0 4px;font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${steel}">
+              <td class="sb-ink" style="padding:18px 20px;font-family:${SANS}">
+                <p class="sb-kicker" style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${kicker}">
                   Announcement
                 </p>
                 ${
                   announcement.title.trim()
-                    ? `<h3 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.35;font-weight:600;color:${plum}">${linkifyAnnouncementText(announcement.title.trim(), steel)}</h3>`
+                    ? `<h3 class="sb-ink" style="margin:0 0 8px;font-family:${SERIF};font-size:18px;line-height:1.35;font-weight:600;color:${ink}">${linkifyAnnouncementText(announcement.title.trim(), link)}</h3>`
                     : ""
                 }
-                <div style="font-family:system-ui,sans-serif;font-size:13px;line-height:1.55;color:${plum};white-space:pre-wrap">${linkifyAnnouncementText(announcement.body.trim(), steel)}</div>
+                <div class="sb-ink" style="font-family:${SANS};font-size:15px;line-height:1.6;color:${ink};white-space:pre-wrap">${linkifyAnnouncementText(announcement.body.trim(), link)}</div>
               </td>
             </tr>
           </table>
@@ -364,37 +463,19 @@ export function buildBriefDigestEmail(options: {
     `);
   }
 
-  if (shouldShowAmrAwareBanner(recipientEmail, now)) {
-    const bannerSrc = escapeHtml(`${briefBase}${AMR_AWARE_IMAGE_PATH}`);
-    const bannerHref = escapeHtml(AMR_AWARE_URL);
-    textParts.push(
-      "",
-      "AMR Aware Canada: " + AMR_AWARE_URL,
-      ""
-    );
-    inner.push(`
-      <tr>
-        <td align="center" style="padding:8px 8px 16px;">
-          <a href="${bannerHref}" style="text-decoration:none;">
-            <img src="${bannerSrc}" alt="AMR Aware Canada. Visit AMRaware.ca" width="520" style="display:block;width:100%;max-width:520px;height:auto;border:0;outline:none;text-decoration:none;" />
-          </a>
-        </td>
-      </tr>
-    `);
-  }
-
   inner.push(
-    `<tr><td style="padding:32px 8px 0">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    `<tr><td style="padding:32px 20px 0">
+      <table class="sb-panel" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${panel}" style="background:${panel};border:1px solid ${rule};">
         <tr>
-          <td align="center" style="padding:16px;background:${paperWarm};border:1px solid ${hairline};font-family:system-ui,sans-serif;font-size:14px;font-weight:500">
-            <a href="${escapeHtml(briefUrl)}" style="color:${steel};text-decoration:none">View full brief on ${escapeHtml(briefHost)} →</a>
+          <td align="center" style="padding:18px 16px;font-family:${SANS};font-size:15px;font-weight:600">
+            <a class="sb-link" href="${escapeHtml(briefUrl)}" style="color:${link};text-decoration:none">View full brief on ${escapeHtml(briefHost)} &rarr;</a>
           </td>
         </tr>
       </table>
     </td></tr>`,
-    `<tr><td align="center" style="padding:24px 8px 0;font-family:system-ui,sans-serif;font-size:11px;color:${olive};line-height:1.55">
-      The Stewardship Brief · Daily antimicrobial stewardship digest<br />
+    `<tr><td class="sb-muted" align="center" style="padding:28px 12px 0;font-family:${SANS};font-size:12px;color:${muted};line-height:1.6">
+      The Stewardship Brief<br />
+      Daily antimicrobial stewardship digest<br />
       You receive this because you subscribed at ${escapeHtml(briefHost)}.
     </td></tr>`
   );
@@ -406,25 +487,27 @@ export function buildBriefDigestEmail(options: {
       `Unsubscribe: ${unsubscribeUrl}`
     );
     inner.push(
-      `<tr><td align="center" style="padding:16px 8px 0;font-family:system-ui,sans-serif;font-size:11px;color:${olive}">
-        <a href="${escapeHtml(unsubscribeUrl)}" style="color:${olive};text-decoration:underline">Unsubscribe</a>
+      `<tr><td class="sb-muted" align="center" style="padding:14px 12px 0;font-family:${SANS};font-size:12px;color:${muted};line-height:1.5">
+        <a class="sb-muted" href="${escapeHtml(unsubscribeUrl)}" style="color:${muted};text-decoration:underline">Unsubscribe</a>
         from these emails
       </td></tr>`
     );
   }
 
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${htmlClass ? ` class="${htmlClass}"` : ""}>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-${darkLogoStyle}
+<meta name="color-scheme" content="${colorScheme}" />
+<meta name="supported-color-schemes" content="${colorScheme}" />
+${colorSchemeCss()}
 </head>
-<body style="margin:0;padding:0;background:${paper};color:${plum};">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${paper};">
+<body class="sb-bg sb-ink" bgcolor="${bg}" style="margin:0;padding:0;background:${bg};color:${ink};">
+  <table class="sb-bg" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bg}" style="background:${bg};">
     <tr>
-      <td align="center" style="padding:24px 16px;">
+      <td class="sb-bg" align="center" bgcolor="${bg}" style="padding:28px 16px;background:${bg};">
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
           ${inner.join("")}
         </table>

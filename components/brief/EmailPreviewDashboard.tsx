@@ -21,6 +21,7 @@ export default function EmailPreviewDashboard({
   initialAnnouncement,
   userEmail,
   briefBaseUrl,
+  leadVisualAbstractUrl = null,
   authorOutreach,
 }: {
   secret: string;
@@ -29,6 +30,8 @@ export default function EmailPreviewDashboard({
   initialAnnouncement: BriefAnnouncement;
   userEmail?: string | null;
   briefBaseUrl: string;
+  /** Already-saved picture for the first story, when one exists. */
+  leadVisualAbstractUrl?: string | null;
   authorOutreach: {
     pending: AuthorOutreachRow[];
     noEmail: AuthorOutreachRow[];
@@ -65,6 +68,7 @@ export default function EmailPreviewDashboard({
     "desktop"
   );
   const [previewIncludeNews, setPreviewIncludeNews] = useState(true);
+  const [previewScheme, setPreviewScheme] = useState<"light" | "dark">("light");
 
   // Live built email preview
   const liveAnnouncement = useMemo<BriefAnnouncement>(() => {
@@ -100,8 +104,9 @@ export default function EmailPreviewDashboard({
       logoLightUrl: `${briefBaseUrl}/stewardship-brief-logo-light.png`,
       newsItems: newsToInclude,
       announcement: annToInclude,
-      recipientEmail: testEmail,
       saveUrlForPmid: (pmid) => `${briefBaseUrl}/article/${pmid}?save=1`,
+      leadVisualAbstractUrl,
+      forceColorScheme: previewScheme,
     });
 
     return built.html;
@@ -112,7 +117,8 @@ export default function EmailPreviewDashboard({
     previewIncludeNews,
     briefBaseUrl,
     dateLabel,
-    testEmail,
+    leadVisualAbstractUrl,
+    previewScheme,
   ]);
 
   async function handleSaveAnnouncement(e: React.FormEvent) {
@@ -214,7 +220,7 @@ export default function EmailPreviewDashboard({
                 Auto-hold — {upcomingItems.length === 1 ? "1 story queued" : "0 stories queued"}
               </p>
               <p className="text-amber-800 leading-relaxed">
-                The morning Brief email is <strong>held until 2 or more new stories</strong> are ready.
+                The Brief email is <strong>held until 2 or more new stories</strong> are ready.
                 {upcomingItems.length === 1
                   ? " This single story stays in the queue and will send with the next one."
                   : " Unsent news and announcements stay queued."}{" "}
@@ -225,7 +231,7 @@ export default function EmailPreviewDashboard({
         </div>
       ) : (
         <div className="rounded-sm border border-[#34A853]/40 bg-[#34A853]/10 p-3 text-xs text-[#1C0B19]">
-          <span className="font-semibold text-[#1b6d31]">✓ Ready for Morning Send:</span>{" "}
+          <span className="font-semibold text-[#1b6d31]">✓ Ready to send:</span>{" "}
           {upcomingItems.length} articles are queued for tomorrow&apos;s brief.
           {unsentNews.length > 0 && ` Includes ${unsentNews.length} unsent news ${unsentNews.length === 1 ? "story" : "stories"}.`}
           {announcementActive && (announcementTitle.trim() || announcementBody.trim()) && " Includes active announcement."}
@@ -296,11 +302,11 @@ export default function EmailPreviewDashboard({
               />
               <span className="text-xs text-[#1C0B19]">
                 <strong className="font-semibold">
-                  Include in morning email brief
+                  Include in the email brief
                 </strong>
                 <span className="block text-[11px] text-[#72705B]">
-                  When active, this banner is automatically attached to the next
-                  automated morning brief.
+                  When active, this banner is attached to the next
+                  brief.
                 </span>
               </span>
             </label>
@@ -421,7 +427,7 @@ export default function EmailPreviewDashboard({
               Live Email Preview
             </h2>
             <p className="mt-0.5 text-xs text-[#72705B]">
-              Reflects the exact HTML delivered to subscriber inboxes. Updates live as you edit.
+              The same email subscribers receive. Light and Dark show each mode.
             </p>
           </div>
 
@@ -438,6 +444,31 @@ export default function EmailPreviewDashboard({
             >
               {previewIncludeNews ? "✓ In the News on" : "In the News off"}
             </button>
+
+            <div className="inline-flex rounded-sm border border-[#D8D4C8] bg-white p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setPreviewScheme("light")}
+                className={`rounded-xs px-2.5 py-1 font-medium transition-colors ${
+                  previewScheme === "light"
+                    ? "bg-[#1C0B19] text-white"
+                    : "text-[#72705B] hover:text-[#1C0B19]"
+                }`}
+              >
+                Light
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewScheme("dark")}
+                className={`rounded-xs px-2.5 py-1 font-medium transition-colors ${
+                  previewScheme === "dark"
+                    ? "bg-[#1C0B19] text-white"
+                    : "text-[#72705B] hover:text-[#1C0B19]"
+                }`}
+              >
+                Dark
+              </button>
+            </div>
 
             <div className="inline-flex rounded-sm border border-[#D8D4C8] bg-white p-0.5 text-xs">
               <button

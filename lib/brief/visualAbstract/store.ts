@@ -197,3 +197,34 @@ export function supabaseVaImages(): VaImages {
     },
   };
 }
+
+/**
+ * Public picture address for papers that already have a saved visual abstract.
+ * Reads image_path only (not the findings). Does not create a picture.
+ * A missing table or a failed read returns an empty map so the email still sends.
+ */
+export async function readyVisualAbstractImageUrls(pmids: string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(pmids.map((id) => id.trim()).filter(Boolean))].slice(0, 24);
+  const found = new Map<string, string>();
+  if (ids.length === 0) return found;
+  try {
+    const { data, error } = await getSupabaseServerClient()
+      .from(TABLE)
+      .select("pmid, image_path")
+      .in("pmid", ids)
+      .eq("status", "ready");
+    if (error || !data) return found;
+    const images = supabaseVaImages();
+    for (const row of data as { pmid?: string; image_path?: string | null }[]) {
+      const pmid = row.pmid?.trim();
+      const path = row.image_path?.trim();
+      if (pmid && path) found.set(pmid, images.publicUrl(path));
+    }
+  } catch (err) {
+    console.warn(
+      "[visualAbstract] email image lookup skipped:",
+      err instanceof Error ? err.message : err
+    );
+  }
+  return found;
+}

@@ -24,7 +24,7 @@ export const EMAIL_FREQUENCY_OPTIONS: {
   {
     value: "daily",
     label: "Daily",
-    hint: "Each morning, after the overnight scan.",
+    hint: "Once a day, after new papers are added.",
   },
   {
     value: "none",

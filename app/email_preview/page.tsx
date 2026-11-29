@@ -16,6 +16,7 @@ import { getUnsentApprovedNews } from "@/lib/digest/briefNewsSends";
 import { getAnnouncementConfig } from "@/lib/digest/announcements";
 import { publicAppBaseUrl } from "@/lib/internalFetch";
 import { listAuthorOutreachForPreview } from "@/lib/digest/authorOutreach";
+import { readyVisualAbstractImageUrls } from "@/lib/brief/visualAbstract/store";
 
 export const metadata: Metadata = {
   title: "Email Brief Preview & Announcements — The Stewardship Brief",
@@ -92,6 +93,10 @@ export default async function EmailPreviewPage({
     .slice(0, 12);
 
   const briefBaseUrl = publicAppBaseUrl();
+  const leadPmid = upcomingItems[0]?.pmid;
+  const leadVisualAbstractUrl = leadPmid
+    ? ((await readyVisualAbstractImageUrls([leadPmid])).get(leadPmid) ?? null)
+    : null;
 
   return (
     <div className={`min-h-screen ${brief.bg} ${brief.ink}`}>
@@ -117,7 +122,7 @@ export default async function EmailPreviewPage({
             </div>
           </div>
           <p className="mt-2.5 font-sans text-xs sm:text-sm text-[#72705B] max-w-2xl leading-relaxed">
-            Inspect tomorrow&apos;s automated morning email digest before delivery. Add or edit an announcement section, review corresponding-author notices (human rating 5+), and send a test run to your personal inbox.
+            Inspect the next email brief before it goes out. Add or edit an announcement section, review corresponding-author notices (human rating 5+), and send a test run to your personal inbox.
           </p>
         </header>
 
@@ -128,6 +133,7 @@ export default async function EmailPreviewPage({
           initialAnnouncement={announcementConfig}
           userEmail={session?.user?.email}
           briefBaseUrl={briefBaseUrl}
+          leadVisualAbstractUrl={leadVisualAbstractUrl}
           authorOutreach={outreach}
         />
       </div>
