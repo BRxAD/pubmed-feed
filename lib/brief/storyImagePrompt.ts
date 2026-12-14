@@ -83,7 +83,7 @@ const NARROW_SUBJECTS: RegExp[] = [
   /\b(operating rooms?|\bsurger(?:y|ies|ical)\b|perioperative|\bssi\b)\b/,
   /\b(intensive care|\bicu\b|critical care|ventilators?)\b/,
   /\b(wastewater|sewage)\b/,
-  /\b(livestocks?|cattle)\b/,
+  /\b(livestocks?|cattle|pigs?|swine|porcine|veterinar\w*|poultry)\b/,
   /\b(vaccin\w*)\b/,
   /\b(candid\w*|antifungals?|echinocandin)\b/,
   /\b(endocardit\w*)\b/,
@@ -204,6 +204,22 @@ export function isOutpatientParenteralStory(text: string): boolean {
   );
 }
 
+export function animalSubjectMismatch(
+  focus: string,
+  entry: { id: string; label: string; tags?: string[]; settings?: string[] | null }
+): boolean {
+  const about = `${entry.id} ${entry.label} ${(entry.tags ?? []).join(" ")} ${(entry.settings ?? []).join(" ")}`
+    .toLowerCase()
+    .replace(/[-_]/g, " ");
+  const animalPhoto =
+    (entry.settings ?? []).includes("animal") ||
+    /\b(pigs?|swine|porcine|livestocks?|cattle|cows?|veterinar\w*|poultry|farms?)\b/.test(about);
+  if (!animalPhoto) return false;
+  return !/\b(veterinar\w*|livestocks?|swine|pigs?|porcine|cattle|cows?|poultry|one health|food animals?|farms?)\b/i.test(
+    focus
+  );
+}
+
 export function inpatientBedMismatch(
   focus: string,
   entry: { id: string; label: string }
@@ -235,6 +251,7 @@ export function buildStoryImagePrompt(candidate: StoryImagePromptInput): string 
     "Natural ambient daylight or realistic room lighting. Use the real location's colors. Never oversaturated, stylized, or artificially tinted.",
     "Constraints:",
     "No text, letters, numbers, logos, charts, infographics, titles, headlines, captions, labels, or watermarks anywhere in the frame.",
+    "Do not show animals, farms, livestock, pigs, cattle, or a veterinary clinic unless the article is about animals or veterinary care. A paper about people, including cancer or oncology patients, shows a hospital or clinic, not a farm.",
     "No studio backdrops, staged poses, sterile stock-photo cliches, floating elements, or poster graphics. No pile of unlabeled medicine bottles, blister packs, or loose pills. Professional, quiet, and respectful. No nudity, distress, wounds, blood, rashes, weapons, or stereotypes.",
   ]
     .filter(Boolean)

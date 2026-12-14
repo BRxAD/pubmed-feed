@@ -5,10 +5,11 @@ import {
   allowsChildImage,
   allowsMedicationStillLife,
   allowsNeonatalImage,
+  animalSubjectMismatch,
   buildStoryImagePrompt,
+  inpatientBedMismatch,
   isAllergyEvaluationStory,
   isChildSubjectImage,
-  inpatientBedMismatch,
   isHospitalPlaceImage,
   isMedicationStillLife,
   isNeonatalSubjectImage,
@@ -138,6 +139,21 @@ describe("buildStoryImagePrompt", () => {
       }),
       true
     );
+  });
+
+  it("does not put an animal photo on a human oncology story", () => {
+    const headline =
+      "Antimicrobial stewardship in oncology enhances safety but faces key implementation barriers.";
+    assert.equal(
+      animalSubjectMismatch(headline, {
+        id: "generated-42973459",
+        label: "Qualitative insights reveal barriers and educational gaps in One Health antimicrobial stewardship.",
+        tags: ["barriers", "educational"],
+        settings: ["animal"],
+      }),
+      true
+    );
+    assert.match(buildStoryImagePrompt(candidate({ headline, settings: ["hospital"] })), /not a farm/i);
   });
 
   it("keeps a side mention from choosing a specimen, organ, or pill photo", () => {

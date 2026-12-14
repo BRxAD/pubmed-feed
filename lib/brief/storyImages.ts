@@ -22,6 +22,7 @@ import {
   isNeonatalSubjectImage,
   isOutpatientParenteralStory,
   narrowSubjectMismatch,
+  animalSubjectMismatch,
   portraitMismatchForCountry,
   storyNamesCountry,
 } from "@/lib/brief/storyImagePrompt";
@@ -202,6 +203,14 @@ const NON_SCORING_TAGS = new Set([
   "duration",
   "pathogen",
   "pathogens",
+  "barriers",
+  "barrier",
+  "educational",
+  "education",
+  "qualitative",
+  "insights",
+  "reveal",
+  "reveals",
 ]);
 
 function isNonScoringTag(tag: string): boolean {
@@ -257,6 +266,7 @@ function subjectConflict(corpus: string, focus: string, entry: CatalogEntry): bo
   if (!allowsMedicationStillLife(focus, entry)) return true;
   if (portraitMismatchForCountry(focus, entry)) return true;
   if (inpatientBedMismatch(focus, entry)) return true;
+  if (animalSubjectMismatch(focus, entry)) return true;
   return false;
 }
 

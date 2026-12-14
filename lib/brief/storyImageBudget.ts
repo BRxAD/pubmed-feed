@@ -15,8 +15,8 @@ export const STORY_IMAGE_LATER_MONTH_CAP_USD = 1.8;
  */
 export const STORY_IMAGE_MAX_PER_RUN = 1;
 
-/** Reserve before a call so a medium-quality landscape image cannot cross the cap. */
-export const STORY_IMAGE_CALL_RESERVE_USD = 0.08;
+/** Reserve before a call. Medium landscape photos have cost about $0.04. */
+export const STORY_IMAGE_CALL_RESERVE_USD = 0.05;
 
 export const STORY_IMAGE_RECYCLE_DAYS = 28;
 
