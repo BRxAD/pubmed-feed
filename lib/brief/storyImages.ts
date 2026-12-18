@@ -17,7 +17,9 @@ import {
   allowsMedicationStillLife,
   allowsNeonatalImage,
   isChildSubjectImage,
+  homeRespiratoryMismatch,
   inpatientBedMismatch,
+  isCriticalCareStory,
   isHospitalPlaceImage,
   isNeonatalSubjectImage,
   isOutpatientParenteralStory,
@@ -45,6 +47,8 @@ const BLOCKED_IMAGE_URL_PARTS = [
   "photo-1622253692010", // clinician in scrubs — used on too many physician headlines
   "photos/8460157", // labeled urine testing, file is a male portrait
   "photo-1516549655169", // labeled emergency department, file is an operating room
+  "photo-1579684385127", // labeled critical care monitors, file is an operating room
+  "photos/263402", // labeled acute respiratory care, file is an emergency-room sign
   "photos/7089020", // team huddle — over-matched generic
   "Agar_plates_with_bacterial_colonies", // file returns 404, so the story looks blank
   "Penicillin_culture.jpg", // file returns 404
@@ -74,6 +78,8 @@ const BLOCKED_IMAGE_IDS = new Set([
   "white-coat",
   "pexels-urine-dipstick",
   "emergency-care",
+  "icu-monitor",
+  "pexels-oxygen-mask",
   "wikimedia-agar-plates",
   "wikimedia-penicillin",
   "wikimedia-one-health",
@@ -124,6 +130,9 @@ function escapeRegExp(s: string): string {
 function corpusHas(corpus: string, raw: string): boolean {
   const needle = raw.toLowerCase().trim();
   if (!needle) return false;
+  if (needle === "cap") {
+    return /(^|[^a-z0-9-])caps?([^a-z0-9-]|$)/i.test(corpus);
+  }
   if (needle.includes(" ") || needle.includes("-") || needle.includes(".")) {
     return corpus.includes(needle);
   }
@@ -266,6 +275,7 @@ function subjectConflict(corpus: string, focus: string, entry: CatalogEntry): bo
   if (!allowsMedicationStillLife(focus, entry)) return true;
   if (portraitMismatchForCountry(focus, entry)) return true;
   if (inpatientBedMismatch(focus, entry)) return true;
+  if (homeRespiratoryMismatch(focus, entry)) return true;
   if (animalSubjectMismatch(focus, entry)) return true;
   return false;
 }
@@ -356,7 +366,7 @@ function scoreEntry(
   }
   if (
     (entry.id === "local-lungs-pneumonia-lrti" || entry.id === "local-pneumonia-chest-lung") &&
-    /\bpneumon|\bcap\b|\blrti\b|\blungs?\b/.test(focus)
+    /(?<![a-z0-9-])\b(pneumon|cap|lrti|lungs?)\b/.test(focus)
   ) {
     score = Math.min(1, score + 0.4);
   }
@@ -392,6 +402,17 @@ function scoreEntry(
     isOutpatientParenteralStory(focus)
   ) {
     score = Math.min(1, score + 0.4);
+  }
+  if (entry.id === "local-intravenous-bag" && isCriticalCareStory(focus)) {
+    score = Math.min(1, score + 0.45);
+  }
+  if (
+    (entry.id === "local-lungs-pneumonia-lrti" ||
+      entry.id === "local-pneumonia-chest-lung") &&
+    isCriticalCareStory(focus) &&
+    !/\bpneumonia\b|\blungs?\b/i.test(focus)
+  ) {
+    return 0;
   }
   if (
     entry.id === "iv-drip" &&
@@ -486,7 +507,7 @@ const REUSE_STOCK_IDS = new Set(["white-coat"]);
 export function bestStrictImagePlan(
   rec: StoryImageFields,
   extra: CatalogEntry[] = []
-): { score: number; preferGenerate: boolean } {
+): { score: number; preferGenerate: boolean; id: string | null } {
   const corpus = storyCorpus(rec);
   const focus = storyFocus(rec);
   const settings =
@@ -496,17 +517,19 @@ export function bestStrictImagePlan(
         ? [rec.setting]
         : [];
   let best = 0;
+  let bestId: string | null = null;
   let preferGenerate = false;
   for (const entry of [...extra, ...STORY_IMAGE_CATALOG]) {
     if (isBlockedCatalogEntry(entry)) continue;
     const confidence = scoreEntry(corpus, focus, settings, entry, "strict");
     if (confidence > best) {
       best = confidence;
+      bestId = entry.id;
       preferGenerate =
         Boolean(entry.generic) || REUSE_STOCK_IDS.has(entry.id);
     }
   }
-  return { score: best, preferGenerate };
+  return { score: best, preferGenerate, id: bestId };
 }
 
 /**

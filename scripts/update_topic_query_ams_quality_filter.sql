@@ -34,10 +34,17 @@
 --     system paper.
 -- 13) Lancet Primary Care (NLM: Lancet Prim Care) joins the
 --     antibiotic-in-title journal list. Not all papers from that journal.
+-- 14) Named influenza/COVID antivirals in TITLE only (oseltamivir,
+--     baloxavir, zanamivir, peramivir, remdesivir, nirmatrelvir,
+--     molnupiravir) when the title says randomized/randomised, or the
+--     paper is an RCT, systematic review, or meta-analysis, and only in
+--     Lancet, Lancet Infect Dis, NEJM, or JAMA. Not acyclovir or
+--     valacyclovir. Not those drugs in any other journal.
 -- Animal exclusion stays (animals NOT humans) plus veterinary journals/titles.
 -- Also NOT case series / a case of / case-report journals; NOT Microbiology
 -- Spectrum unless stewardship / diagnostic stewardship in Title/Abstract;
 -- NOT hand-hygiene/PPE/CLABSI/CAUTI titles unless antibiotic/stewardship.
+-- NOT disk diffusion / disc diffusion in Title/Abstract (local susceptibility surveys).
 -- AI stewardship matches main.
 -- Run in Supabase SQL Editor (ASCII comments only).
 
@@ -446,6 +453,34 @@ SET query_string = '(
   OR
   (
     (
+      oseltamivir[Title]
+      OR baloxavir[Title]
+      OR zanamivir[Title]
+      OR peramivir[Title]
+      OR remdesivir[Title]
+      OR nirmatrelvir[Title]
+      OR molnupiravir[Title]
+    )
+    AND
+    (
+      "Randomized Controlled Trial"[Publication Type]
+      OR "Systematic Review"[Publication Type]
+      OR "Meta-Analysis"[Publication Type]
+      OR randomized[Title]
+      OR randomised[Title]
+    )
+    AND
+    (
+      "Lancet"[Journal]
+      OR "Lancet Infect Dis"[Journal]
+      OR "N Engl J Med"[Journal]
+      OR "New England Journal of Medicine"[Journal]
+      OR "JAMA"[Journal]
+    )
+  )
+  OR
+  (
+    (
       "electronic prescribing"[Title/Abstract]
       OR "e-prescribing"[Title/Abstract]
       OR eprescribing[Title/Abstract]
@@ -488,6 +523,8 @@ NOT
   OR veterinary[Title]
   OR veterinarian[Title]
   OR poultry[Title]
+  OR "disk diffusion"[Title/Abstract]
+  OR "disc diffusion"[Title/Abstract]
   OR broiler[Title]
   OR livestock[Title]
   OR zebrafish[Title]

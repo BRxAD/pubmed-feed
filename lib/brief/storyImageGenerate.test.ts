@@ -7,6 +7,7 @@ import {
   allowsNeonatalImage,
   animalSubjectMismatch,
   buildStoryImagePrompt,
+  homeRespiratoryMismatch,
   inpatientBedMismatch,
   isAllergyEvaluationStory,
   isChildSubjectImage,
@@ -83,6 +84,25 @@ describe("buildStoryImagePrompt", () => {
         "primary care antibiotic prescribing in outpatient clinics",
         { id: "doctor-exam", label: "physician consultation" }
       ),
+      false
+    );
+  });
+
+  it("does not use a home cold photo for a critically ill story", () => {
+    const focus =
+      "oseltamivir shows a signal of harm versus no antiviral in critically ill influenza";
+    assert.equal(
+      homeRespiratoryMismatch(focus, {
+        id: "local-cold-flu-urti",
+        label: "upper respiratory illness at home",
+      }),
+      true
+    );
+    assert.equal(
+      homeRespiratoryMismatch("oseltamivir for outpatient influenza", {
+        id: "local-cold-flu-urti",
+        label: "upper respiratory illness at home",
+      }),
       false
     );
   });

@@ -227,6 +227,27 @@ export function inpatientBedMismatch(
   return isOutpatientParenteralStory(focus) && isInpatientBedImage(entry);
 }
 
+/** Someone at home with a cold. Wrong place for intensive care. */
+export function isHomeRespiratoryImage(entry: { id: string; label: string }): boolean {
+  if (entry.id === "local-cold-flu-urti") return true;
+  const about = `${entry.id} ${entry.label}`.toLowerCase().replace(/[-_]/g, " ");
+  return /\bupper respiratory illness at home\b/.test(about);
+}
+
+/** Headline or title is about critical care, not a routine cold. */
+export function isCriticalCareStory(text: string): boolean {
+  return /\b(critically ill|critical illness|intensive care|\bicu\b|critical care)\b/i.test(
+    text
+  );
+}
+
+export function homeRespiratoryMismatch(
+  focus: string,
+  entry: { id: string; label: string }
+): boolean {
+  return isHomeRespiratoryImage(entry) && isCriticalCareStory(focus);
+}
+
 /** A photo of a hospital place. Labs, germs, and medicine bottles are not places. */
 export function isHospitalPlaceImage(entry: { id: string; label: string }): boolean {
   const about = `${entry.id} ${entry.label}`.toLowerCase().replace(/[-_]/g, " ");
